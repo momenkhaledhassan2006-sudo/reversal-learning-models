@@ -8,7 +8,7 @@ import numpy as np
 
 from .analysis import STAT_NAMES, behavior_stats, mid_p, posterior_predictive, reversal_curve
 from .fitting import cross_validate, fit, sample_posterior
-from .models import MODELS
+from .models import MODELS, BayesianObserver, BayesianObserverFixedP
 from .task import TaskConfig, make_schedule
 
 
@@ -28,9 +28,15 @@ def spawn_seeds(seed: int, n: int):
 
 # --------------------------------------------------------------------------- stage 1
 def parameter_recovery_task(args):
-    model_name, seed, cfg, n_starts = args
+    if len(args) == 4:
+        model_name, seed, cfg, n_starts = args
+        bounds = None
+    elif len(args) == 5:
+        model_name, seed, cfg, n_starts, bounds = args
+    else:
+        raise ValueError(f"Expected 4 or 5 arguments in parameter_recovery_task, got {len(args)}")
     rng = np.random.default_rng(seed)
-    model = MODELS[model_name]
+    model = BayesianObserver(bounds=bounds) if (bounds is not None and model_name == "Bayes") else MODELS[model_name]
     sched = make_schedule(cfg, rng)
     theta = model.sample_params(rng)
     c, r, _ = model.simulate(theta, sched, rng)
@@ -59,14 +65,20 @@ def model_recovery_task(args):
 # --------------------------------------------------------------------------- stage 3
 def subject_task(args):
     """Fit all models, cross-validate, sample posteriors and run posterior-predictive checks."""
-    subj, model_names, seed, n_starts, k_folds, n_warmup, n_samples, n_draws = args
+    if len(args) == 8:
+        subj, model_names, seed, n_starts, k_folds, n_warmup, n_samples, n_draws = args
+        p_fixed = None
+    elif len(args) == 9:
+        subj, model_names, seed, n_starts, k_folds, n_warmup, n_samples, n_draws, p_fixed = args
+    else:
+        raise ValueError(f"Expected 8 or 9 arguments in subject_task, got {len(args)}")
     rng = np.random.default_rng(seed)
     out = {"subject": subj.subject, "true_model": subj.true_model, "models": {}}
     if subj.schedule is not None:
         out["obs_stats"] = behavior_stats(subj.choices, subj.rewards, subj.schedule)
         out["obs_curve"] = reversal_curve(subj.choices, subj.schedule)
     for name in model_names:
-        m = MODELS[name]
+        m = BayesianObserverFixedP(float(p_fixed)) if (p_fixed is not None and name == "Bayes-fixedP") else MODELS[name]
         res = fit(m, subj.choices, subj.rewards, method="mle", n_starts=n_starts, rng=rng)
         rec = {"params": res.params, "ll": res.loglik, "aic": res.aic, "bic": res.bic, "success": res.success,
                "cv_ll": cross_validate(m, subj.choices, subj.rewards, k_folds=k_folds,

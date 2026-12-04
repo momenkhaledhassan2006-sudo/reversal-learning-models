@@ -39,8 +39,8 @@
   "paired_RW_vs_BayesFixedP": {
     "wilcoxon_p_heldout": 0.17869641572360706,
     "n_subjects_bayes_better_heldout": 19,
-    "median_delta_heldout_per_trial": -0.008060806184698677,
-    "median_delta_bic": -4.121134358527328
+    "median_delta_heldout_per_trial": -0.008060806795134379,
+    "median_delta_bic": -4.121134358526945
   },
   "ground_truth_identification": {
     "best_bic": {
@@ -89,30 +89,30 @@
   "per_generating_model": {
     "Bayes": {
       "RW": {
-        "sum_BIC": 6439.264804484528,
-        "mean_heldout_LL": -0.3967085518080764
+        "sum_BIC": 6439.264804484526,
+        "mean_heldout_LL": -0.3967097937979807
       },
       "Bayes": {
-        "sum_BIC": 5904.665816689344,
-        "mean_heldout_LL": -0.3550575907489689
+        "sum_BIC": 5904.6658166879215,
+        "mean_heldout_LL": -0.3550562770863765
       },
       "Bayes-fixedP": {
-        "sum_BIC": 5818.906756671813,
-        "mean_heldout_LL": -0.35546704204302004
+        "sum_BIC": 5818.906756671819,
+        "mean_heldout_LL": -0.3554670394053622
       }
     },
     "RW": {
       "RW": {
         "sum_BIC": 5179.664458752405,
-        "mean_heldout_LL": -0.3162093511880601
+        "mean_heldout_LL": -0.3162093513040368
       },
       "Bayes": {
-        "sum_BIC": 5885.308012520852,
-        "mean_heldout_LL": -0.3603281185196516
+        "sum_BIC": 5885.308012519927,
+        "mean_heldout_LL": -0.360328130218415
       },
       "Bayes-fixedP": {
-        "sum_BIC": 6101.770095282455,
-        "mean_heldout_LL": -0.38218348667244034
+        "sum_BIC": 6101.77009528246,
+        "mean_heldout_LL": -0.3821834860372771
       }
     }
   },
@@ -147,8 +147,8 @@
       "Bayes": {
         "n_stats_failed_of_6": 3,
         "mean_frac_subject_stats_extreme": 0.18333333333333335,
-        "reversal_curve_rmse": 0.027922656141547455,
-        "mean_mcmc_accept": 0.27505
+        "reversal_curve_rmse": 0.027946082079988867,
+        "mean_mcmc_accept": 0.27485000000000004
       },
       "Bayes-fixedP": {
         "n_stats_failed_of_6": 5,

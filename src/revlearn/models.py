@@ -35,11 +35,21 @@ def _log_sigmoid(z: float) -> float:
     return z - math.log1p(math.exp(z))
 
 
+def _sigmoid(z: float) -> float:
+    """Numerically stable 1 / (1 + exp(-z)) without overflow for large negative z."""
+    if z >= 0:
+        return 1.0 / (1.0 + math.exp(-z))
+    ez = math.exp(z)
+    return ez / (1.0 + ez)
+
+
 def _beta_logpdf_unnorm(x: float, a: float, b: float) -> float:
+    x = min(max(float(x), 1e-12), 1.0 - 1e-12)
     return (a - 1.0) * math.log(x) + (b - 1.0) * math.log1p(-x)
 
 
 def _gamma_logpdf_unnorm(x: float, shape: float, scale: float) -> float:
+    x = max(float(x), 1e-12)
     return (shape - 1.0) * math.log(x) - x / scale
 
 
@@ -85,7 +95,7 @@ class RescorlaWagner:
         choices, rewards, p_chosen = np.empty(T, int), np.empty(T, int), np.empty(T)
         q0 = q1 = 0.5
         for t in range(T):
-            p1 = 1.0 / (1.0 + math.exp(-beta * (q1 - q0)))
+            p1 = _sigmoid(beta * (q1 - q0))
             c = 1 if u[t] < p1 else 0
             r = 1 if v[t] < schedule.reward_prob[t, c] else 0
             choices[t], rewards[t], p_chosen[t] = c, r, p1 if c == 1 else 1.0 - p1
@@ -118,6 +128,10 @@ class BayesianObserver:
     bounds = ((0.001, 0.4), (0.55, 0.99), (0.01, 20.0))
     start_box = ((0.01, 0.2), (0.6, 0.95), (1.0, 10.0))
     n_params = 3
+
+    def __init__(self, bounds=None):
+        if bounds is not None:
+            self.bounds = tuple(tuple(b) for b in bounds)
 
     def sample_params(self, rng: np.random.Generator) -> np.ndarray:
         return np.array([rng.uniform(0.01, 0.2), rng.uniform(0.6, 0.95), rng.uniform(2.0, 15.0)])
@@ -160,7 +174,7 @@ class BayesianObserver:
         choices, rewards, p_chosen = np.empty(T, int), np.empty(T, int), np.empty(T)
         b = 0.5
         for t in range(T):
-            p1 = 1.0 / (1.0 + math.exp(-k * (2.0 * b - 1.0)))
+            p1 = _sigmoid(k * (2.0 * b - 1.0))
             c = 1 if u[t] < p1 else 0
             r = 1 if v[t] < schedule.reward_prob[t, c] else 0
             choices[t], rewards[t], p_chosen[t] = c, r, p1 if c == 1 else 1.0 - p1

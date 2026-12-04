@@ -28,13 +28,15 @@ def behavior_stats(choices, rewards, sched: Schedule) -> dict:
         after_rev[rev[0]:] = True                     # excludes the first (reversal-free) block
     stay = (c[1:] == c[:-1]).astype(float)
     prev_r = r[:-1]
+    late_mask = (tib >= 15) & (tib < 25)
+    early_mask = (tib < 5) & after_rev
     return {
-        "acc": correct.mean(),
-        "early_acc": correct[(tib < 5) & after_rev].mean() if np.any((tib < 5) & after_rev) else np.nan,
-        "late_acc": correct[(tib >= 15) & (tib < 25)].mean(),
-        "win_stay": stay[prev_r == 1].mean() if np.any(prev_r == 1) else np.nan,
-        "lose_shift": 1.0 - stay[prev_r == 0].mean() if np.any(prev_r == 0) else np.nan,
-        "switch_rate": 1.0 - stay.mean(),
+        "acc": float(correct.mean()) if len(correct) else np.nan,
+        "early_acc": float(correct[early_mask].mean()) if np.any(early_mask) else np.nan,
+        "late_acc": float(correct[late_mask].mean()) if np.any(late_mask) else np.nan,
+        "win_stay": float(stay[prev_r == 1].mean()) if np.any(prev_r == 1) else np.nan,
+        "lose_shift": float(1.0 - stay[prev_r == 0].mean()) if np.any(prev_r == 0) else np.nan,
+        "switch_rate": float(1.0 - stay.mean()) if len(stay) else np.nan,
     }
 
 
@@ -76,7 +78,10 @@ def posterior_predictive(model, samples: np.ndarray, sched: Schedule, rng: np.ra
 
 def mid_p(rep: np.ndarray, obs: float) -> float:
     """Posterior-predictive p-value P(T_rep >= T_obs), with mid-p handling of ties."""
+    rep = np.asarray(rep, dtype=float)
     rep = rep[~np.isnan(rep)]
+    if np.isnan(obs) or len(rep) == 0:
+        return np.nan
     return float(np.mean(rep > obs) + 0.5 * np.mean(rep == obs))
 
 

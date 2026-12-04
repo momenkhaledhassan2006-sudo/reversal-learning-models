@@ -1,7 +1,15 @@
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+build/
+dist/
 .pytest_cache/
 *.egg-info/
 .venv/
+venv/
+.coverage
+htmlcov/
+.env
 .ipynb_checkpoints/
 .DS_Store

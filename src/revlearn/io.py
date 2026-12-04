@@ -29,6 +29,15 @@ class SubjectData:
     true_model: str | None = None
 
 
+def _validate_binary_column(series: pd.Series, col_name: str) -> np.ndarray:
+    vals = pd.to_numeric(series, errors="coerce").to_numpy(dtype=float)
+    if vals.size == 0 or not np.all(np.isfinite(vals)):
+        raise ValueError(f"Column '{col_name}' must contain finite 0/1 values without NaNs")
+    if not np.all((vals == 0.0) | (vals == 1.0)):
+        raise ValueError(f"Column '{col_name}' must contain only 0 and 1 values")
+    return vals.astype(int)
+
+
 def load_csv(path: str, p_high: float = 0.8) -> list[SubjectData]:
     df = pd.read_csv(path)
     need = {"subject", "trial", "choice", "reward"}
@@ -37,9 +46,14 @@ def load_csv(path: str, p_high: float = 0.8) -> list[SubjectData]:
         raise ValueError(f"CSV is missing required columns: {sorted(missing)}")
     out = []
     for sid, g in df.sort_values(["subject", "trial"]).groupby("subject", sort=False):
-        sched = schedule_from_best(g["best_option"].to_numpy(), p_high) if "best_option" in g else None
+        choices = _validate_binary_column(g["choice"], "choice")
+        rewards = _validate_binary_column(g["reward"], "reward")
+        sched = None
+        if "best_option" in g:
+            best = _validate_binary_column(g["best_option"], "best_option")
+            sched = schedule_from_best(best, p_high)
         tm = str(g["true_model"].iloc[0]) if "true_model" in g else None
-        out.append(SubjectData(str(sid), g["choice"].to_numpy(int), g["reward"].to_numpy(int), sched, tm))
+        out.append(SubjectData(str(sid), choices, rewards, sched, tm))
     return out
 
 

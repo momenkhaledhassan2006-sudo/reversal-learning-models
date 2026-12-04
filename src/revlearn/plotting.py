@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import matplotlib
 matplotlib.use("Agg")
+from matplotlib.patches import Patch
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -87,13 +88,75 @@ def ppc_stats_panel(obs: dict, rep: dict, title, path):
 
 
 def model_comparison(delta_bic: np.ndarray, delta_cv: np.ndarray, labels, title, path):
-    fig, axes = plt.subplots(1, 2, figsize=(8, 3.3))
+    fig, axes = plt.subplots(1, 2, figsize=(8, 3.4))
     for ax, d, lab in zip(axes, (delta_bic, delta_cv), ("BIC(RW) - BIC(Bayes-fixedP)", "held-out LL/trial: Bayes-fixedP - RW")):
         order = np.argsort(d)
         ax.bar(range(len(d)), d[order], color=[COLORS["Bayes-fixedP"] if v > 0 else COLORS["RW"] for v in d[order]])
         ax.axhline(0, color="k", lw=0.8); ax.set_xlabel("subject (sorted)"); ax.set_ylabel(lab)
+    handles = [Patch(color=COLORS["Bayes-fixedP"], label="Bayes-fixedP better (> 0)"),
+               Patch(color=COLORS["RW"], label="RW better (< 0)")]
+    axes[0].legend(handles=handles, frameon=False, fontsize=7, loc="upper left")
     fig.suptitle(title, y=1.02)
     fig.tight_layout(); fig.savefig(path, bbox_inches="tight"); plt.close(fig)
+
+
+def identifiability_tradeoff(p_grid: np.ndarray, beta_grid: np.ndarray, ll_grid: np.ndarray,
+                             theta_true: np.ndarray, theta_mle: np.ndarray,
+                             mcmc_chains: np.ndarray, diagnostics: dict, path):
+    """Plot 2D profile log-likelihood ridge and MCMC posterior samples on (p, beta)."""
+    P, B = np.meshgrid(p_grid, beta_grid, indexing="ij")
+    ll_rel = ll_grid - np.nanmax(ll_grid)
+    ll_clipped = np.clip(ll_rel, -25.0, 0.0)
+
+    fig, axes = plt.subplots(1, 2, figsize=(8.8, 3.6))
+
+    # Left: 2D profile log-likelihood with constant-k iso-contours
+    ax = axes[0]
+    cf = ax.contourf(P, B, ll_clipped, levels=np.linspace(-25.0, 0.0, 26), cmap="viridis", extend="min")
+    cbar = fig.colorbar(cf, ax=ax, pad=0.02)
+    cbar.set_label(r"$\Delta \ell_{\mathrm{prof}}(p, \beta)$", fontsize=8)
+    k_true = float(theta_true[2] * (2.0 * theta_true[1] - 1.0))
+    for mult, ls, lw, lbl in ((0.6, ":", 0.8, None), (1.0, "--", 1.2, f"const k={k_true:.1f}"), (1.4, ":", 0.8, None)):
+        k_val = mult * k_true
+        b_curve = k_val / (2.0 * p_grid - 1.0)
+        mask = (b_curve >= beta_grid[0]) & (b_curve <= beta_grid[-1])
+        if np.any(mask):
+            ax.plot(p_grid[mask], b_curve[mask], color="white", ls=ls, lw=lw, label=lbl)
+    ax.plot(theta_true[1], theta_true[2], "*", ms=9, color="white", mec="black", mew=0.6, label="true")
+    ax.plot(theta_mle[1], theta_mle[2], "D", ms=5, color="#ff7f00", mec="black", mew=0.6, label="MLE")
+    ax.set_xlabel("p (assumed reward prob.)")
+    ax.set_ylabel(r"$\beta$ (choice sensitivity)")
+    ax.set_title("2D profile log-likelihood (max over h)")
+    ax.legend(frameon=True, facecolor="white", framealpha=0.85, fontsize=7, loc="upper right")
+
+    # Right: MCMC posterior scatter along the ridge
+    ax = axes[1]
+    pts = mcmc_chains.reshape(-1, mcmc_chains.shape[-1])
+    p_samp, b_samp = pts[:, 1], pts[:, 2]
+    corr_pb = float(np.corrcoef(p_samp, b_samp)[0, 1])
+    ax.scatter(p_samp, b_samp, s=6, alpha=0.22, color=COLORS["Bayes"], rasterized=True, label="MCMC draws")
+    b_curve = k_true / (2.0 * p_grid - 1.0)
+    mask = (b_curve >= beta_grid[0]) & (b_curve <= beta_grid[-1])
+    if np.any(mask):
+        ax.plot(p_grid[mask], b_curve[mask], "k--", lw=1.1, label=f"const k={k_true:.1f}")
+    ax.plot(theta_true[1], theta_true[2], "*", ms=9, color="gold", mec="black", mew=0.6, label="true")
+    ax.plot(theta_mle[1], theta_mle[2], "D", ms=5, color="#ff7f00", mec="black", mew=0.6, label="MLE")
+    ax.set_xlim(p_grid[0], p_grid[-1])
+    ax.set_ylim(beta_grid[0], beta_grid[-1])
+    ax.set_xlabel("p (assumed reward prob.)")
+    ax.set_ylabel(r"$\beta$ (choice sensitivity)")
+    ax.set_title("MCMC posterior samples (4 chains)")
+    info = (f"corr(p, beta) = {corr_pb:.2f}\n"
+            f"max split-Rhat = {diagnostics['max_split_rhat']:.3f}\n"
+            f"min bulk ESS = {diagnostics['min_bulk_ess']:.0f}")
+    ax.text(0.97, 0.96, info, transform=ax.transAxes, ha="right", va="top", fontsize=7.5,
+            bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.88, edgecolor="0.8"))
+    ax.legend(frameon=False, fontsize=7, loc="lower left")
+
+    fig.suptitle(r"Bayes (free p) identifiability trade-off: $k = \beta(2p - 1)$", y=1.02)
+    fig.tight_layout()
+    fig.savefig(path, bbox_inches="tight")
+    plt.close(fig)
 
 
 def adaptation_frontier(frontier, path):
