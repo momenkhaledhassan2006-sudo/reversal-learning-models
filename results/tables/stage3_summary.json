@@ -126,13 +126,13 @@
       },
       "Bayes": {
         "n_stats_failed_of_6": 0,
-        "mean_frac_subject_stats_extreme": 0.03333333333333333,
+        "mean_frac_subject_stats_extreme": 0.016666666666666666,
         "reversal_curve_rmse": 0.031896375270473155,
         "mean_mcmc_accept": 0.22394999999999995
       },
       "Bayes-fixedP": {
         "n_stats_failed_of_6": 0,
-        "mean_frac_subject_stats_extreme": 0.008333333333333333,
+        "mean_frac_subject_stats_extreme": 0.0,
         "reversal_curve_rmse": 0.03253852884911711,
         "mean_mcmc_accept": 0.35130000000000006
       }
@@ -146,7 +146,7 @@
       },
       "Bayes": {
         "n_stats_failed_of_6": 3,
-        "mean_frac_subject_stats_extreme": 0.18333333333333335,
+        "mean_frac_subject_stats_extreme": 0.20000000000000004,
         "reversal_curve_rmse": 0.027946082079988867,
         "mean_mcmc_accept": 0.27485000000000004
       },

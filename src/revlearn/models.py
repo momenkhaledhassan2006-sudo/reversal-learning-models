@@ -202,7 +202,9 @@ class BayesianObserverFixedP:
     n_params = 2
 
     def __init__(self, p_fixed: float = 0.8):
-        self.p_fixed = p_fixed
+        if not (0.5 < float(p_fixed) < 1.0):
+            raise ValueError(f"p_fixed must lie in (0.5, 1.0); got {p_fixed}")
+        self.p_fixed = float(p_fixed)
         self._inner = BayesianObserver()
 
     def _full(self, theta):

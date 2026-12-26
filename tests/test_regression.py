@@ -306,3 +306,64 @@ def test_bayes_choice_rule_k_invariance_and_tradeoff_diagnostics():
         assert ec["corr_err_p_err_beta"] < -0.5
         assert ec["corr_err_h_err_p"] < -0.5
         assert summary["Bayes"]["params"]["k=beta*(2p-1)"]["pearson_r"] > summary["Bayes"]["params"]["beta"]["pearson_r"]
+
+
+# ---------------------------------------------------------------------------
+# 9. Audit regression tests: late_acc block-0 exclusion, adaptation p_high,
+#    MAP fit, CSV roundtrip & validation
+# ---------------------------------------------------------------------------
+def test_late_acc_excludes_initial_block_zero():
+    from revlearn.analysis import is_extreme
+
+    # Single reversal-free block of 30 trials: both early_acc and late_acc are post-reversal metrics -> NaN
+    sched = schedule_from_best(np.zeros(30, dtype=int), p_high=0.8)
+    st = behavior_stats(np.zeros(30, dtype=int), np.ones(30, dtype=int), sched)
+    assert np.isnan(st["early_acc"])
+    assert np.isnan(st["late_acc"])
+
+    # Two blocks of 30 trials: wrong throughout block 0, right throughout block 1 -> late_acc == 1.0
+    best = np.concatenate([np.zeros(30, dtype=int), np.ones(30, dtype=int)])
+    choices = np.ones(60, dtype=int)
+    sched2 = schedule_from_best(best, p_high=0.8)
+    st2 = behavior_stats(choices, np.ones(60, dtype=int), sched2)
+    assert st2["late_acc"] == pytest.approx(1.0)
+    assert not is_extreme(float("nan"))
+
+
+def test_adaptation_uses_cfg_p_high_and_map_fit_works(tmp_path):
+    from revlearn.adaptation import best_beta_frontier, evaluate, sweep
+    from revlearn.io import SubjectData, to_dataframe
+
+    cfg_75 = TaskConfig(n_trials=120, p_high=0.75, block_min=20, block_max=30)
+    out = evaluate("Bayes-fixedP", 0.04, 10.0, cfg_75, n_sessions=3, seed=5)
+    assert 0.0 <= out["acc"] <= 1.0
+
+    df = sweep(cfg_75, n_sessions=2, seed=5, alphas=(0.3,), hazards=(0.04,), betas=(4, 10))
+    front = best_beta_frontier(df)
+    assert set(front["model"]) == {"RW", "Bayes-fixedP"}
+
+    # MAP fitting returns valid parameters inside bounds
+    rng = np.random.default_rng(12)
+    sched = make_schedule(TaskConfig(n_trials=150), rng)
+    c, r, _ = MODELS["RW"].simulate([0.4, 6.0], sched, rng)
+    res_map = fit(MODELS["RW"], c, r, method="map", n_starts=4, rng=rng)
+    assert np.isfinite(res_map.log_post) and np.isfinite(res_map.loglik)
+    assert 0.001 <= res_map.params[0] <= 0.999
+
+    # Config / model / CSV validation
+    with pytest.raises(ValueError):
+        TaskConfig(p_high=0.5)
+    with pytest.raises(ValueError):
+        BayesianObserverFixedP(p_fixed=1.0)
+
+    # Roundtrip to_dataframe -> load_csv + duplicate trial rejection
+    sub = [SubjectData("S0", c, r, sched, "RW")]
+    csv_path = tmp_path / "cohort.csv"
+    df_out = to_dataframe(sub)
+    df_out.to_csv(csv_path, index=False)
+    loaded = load_csv(str(csv_path), p_high=0.8)
+    assert len(loaded) == 1 and np.array_equal(loaded[0].choices, c)
+
+    pd.concat([df_out, df_out.iloc[:1]], ignore_index=True).to_csv(csv_path, index=False)
+    with pytest.raises(ValueError, match="duplicate"):
+        load_csv(str(csv_path), p_high=0.8)

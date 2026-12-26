@@ -143,6 +143,10 @@ def sample_posterior(model, choices, rewards, theta0, n_warmup: int = 600, n_sam
         val = ll + lp_prior + _logit_log_jac(u)
         return val if math.isfinite(val) else -math.inf
 
+    if n_samples < 1:
+        raise ValueError(f"n_samples must be >= 1; got {n_samples}")
+    if n_warmup < 0:
+        raise ValueError(f"n_warmup must be >= 0; got {n_warmup}")
     u = to_u(np.asarray(theta0, float))
     lp = log_post(u)
     cov = np.eye(d) * 0.1
@@ -154,7 +158,7 @@ def sample_posterior(model, choices, rewards, theta0, n_warmup: int = 600, n_sam
     for i in range(n_warmup + n_samples):
         prop = u + L @ rng.standard_normal(d)
         lp_prop = log_post(prop)
-        if math.isfinite(lp_prop) and math.log(rng.random()) < lp_prop - lp:
+        if math.isfinite(lp_prop) and math.log(max(rng.random(), 1e-300)) < lp_prop - lp:
             u, lp = prop, lp_prop
             if i >= n_warmup:
                 acc_after_warmup += 1

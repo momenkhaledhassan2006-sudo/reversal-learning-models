@@ -28,7 +28,7 @@ def behavior_stats(choices, rewards, sched: Schedule) -> dict:
         after_rev[rev[0]:] = True                     # excludes the first (reversal-free) block
     stay = (c[1:] == c[:-1]).astype(float)
     prev_r = r[:-1]
-    late_mask = (tib >= 15) & (tib < 25)
+    late_mask = (tib >= 15) & (tib < 25) & after_rev
     early_mask = (tib < 5) & after_rev
     return {
         "acc": float(correct.mean()) if len(correct) else np.nan,
@@ -86,4 +86,4 @@ def mid_p(rep: np.ndarray, obs: float) -> float:
 
 
 def is_extreme(p: float, tail: float = 0.025) -> bool:
-    return p < tail or p > 1 - tail
+    return bool(np.isfinite(p) and (p < tail or p > 1 - tail))

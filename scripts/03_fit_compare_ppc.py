@@ -33,6 +33,9 @@ def main():
     args = ap.parse_args()
     fig_dir, tab_dir = out_dirs(args.out)
     names = args.models
+    unknown = [m for m in names if m not in MODELS]
+    if unknown:
+        raise ValueError(f"Unknown model(s): {unknown}. Valid choices: {list(MODELS)}")
 
     # ------------------------------------------------------------------ data
     if args.data:
