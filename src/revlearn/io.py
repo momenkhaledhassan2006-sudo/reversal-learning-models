@@ -39,11 +39,15 @@ def _validate_binary_column(series: pd.Series, col_name: str) -> np.ndarray:
 
 
 def load_csv(path: str, p_high: float = 0.8) -> list[SubjectData]:
+    if not (0.5 < float(p_high) <= 1.0):
+        raise ValueError(f"p_high must lie in (0.5, 1.0]; got {p_high}")
     df = pd.read_csv(path)
     need = {"subject", "trial", "choice", "reward"}
     missing = need - set(df.columns)
     if missing:
         raise ValueError(f"CSV is missing required columns: {sorted(missing)}")
+    if df.duplicated(subset=["subject", "trial"]).any():
+        raise ValueError("CSV contains duplicate (subject, trial) rows.")
     out = []
     for sid, g in df.sort_values(["subject", "trial"]).groupby("subject", sort=False):
         choices = _validate_binary_column(g["choice"], "choice")
@@ -52,7 +56,12 @@ def load_csv(path: str, p_high: float = 0.8) -> list[SubjectData]:
         if "best_option" in g:
             best = _validate_binary_column(g["best_option"], "best_option")
             sched = schedule_from_best(best, p_high)
-        tm = str(g["true_model"].iloc[0]) if "true_model" in g else None
+        tm = None
+        if "true_model" in g:
+            unique_models = g["true_model"].dropna().astype(str).unique()
+            if len(unique_models) > 1:
+                raise ValueError(f"Subject '{sid}' has inconsistent true_model values: {unique_models.tolist()}")
+            tm = str(unique_models[0]) if len(unique_models) == 1 else None
         out.append(SubjectData(str(sid), choices, rewards, sched, tm))
     return out
 

@@ -170,7 +170,7 @@ Cohort: 20 RW agents + 20 Bayesian (free-*p*) agents, 400 trials each (`data/sim
 | Bayes | 4 / 6 | **0 / 6** | **0 / 6** |
 
 The checks are *diagnostic*: RW fails on Bayesian-generated data in P(shift | unrewarded) (observed 0.61 vs replicated 0.49 [0.47, 0.51]), early post-reversal accuracy,
-overall accuracy and switch rate. Across individual subject × statistic cells, the model matching the generating process (RW on RW data, Bayes on Bayes data) produced extreme p-values in 1–3 % of cells (nominal 5 %),
+overall accuracy and switch rate. Across individual subject × statistic cells, the model matching the generating process (RW on RW data, Bayes on Bayes data) produced extreme p-values in 1–2 % of cells (nominal 5 %),
 whereas RW on Bayesian data and the Bayesian variants on RW data produced 15–21 %. (Group-level checks are not corrected for multiple comparisons.)
 
 ![ppc](results/figures/ppc_reversal_curve_Bayes.png)
@@ -183,10 +183,10 @@ At each rule's best-case decision noise (400-trial sessions, p = 0.8, 100 sessio
 
 | learning rule | best setting | accuracy | acc., trials 1–5 post-reversal | acc., trials 16–25 | trials to reach P(new best) ≥ 0.5 |
 |---|---|---|---|---|---|
-| RW | α = 0.8 | 0.835 | 0.30 | 0.953 | 5 |
-| Bayes-fixedP | h = 0.035 | **0.877** | **0.40** | **0.962** | **4** |
+| RW | α = 0.8 | 0.835 | 0.30 | 0.957 | 5 |
+| Bayes-fixedP | h = 0.035 | **0.877** | **0.40** | **0.963** | **4** |
 
-At *matched speed* (early accuracy ≈ 0.30) the Bayesian observer (h = 0.02) is more stable than RW (α = 0.6): late accuracy 0.983 vs 0.945. Over the
+At *matched speed* (early accuracy ≈ 0.30) the Bayesian observer (h = 0.02) is more stable than RW (α = 0.6): late accuracy 0.983 vs 0.949. Over the
 overlapping range of early accuracy the Bayesian frontier lies above the RW frontier, so no single fixed α reproduces its speed–stability combination.
 
 ## 5. How to read the "Bayesian adapts faster" result
@@ -211,6 +211,8 @@ repository shows the conditions:
 * RW is the minimal "standard" version (chosen-option update, one learning rate, no perseveration). Richer RW variants are natural comparators.
 * Held-out and BIC criteria can disagree (Stage 2/3 show this for the two Bayesian variants); report several criteria rather than one.
 * Benchmark (Stage 4) numbers have no confidence intervals; they average 100 sessions per cell and the best-case β sits at the edge of the grid (30).
+* **Contiguous-block CV latent state.** Cross-validation masks held-out choices from the maximised log-likelihood while filtering the latent state ($Q_t$ or $b_t$) continuously across the session so post-fold blocks do not artificially reset to $0.5$. This introduces minor boundary coupling across fold edges; strictly causal validation would require multi-session or forward-chaining splits.
+* **Parameter bounds across Bayesian variants.** `Bayes` uses $\beta \in [0.01, 20]$ while `Bayes-fixedP` uses $\beta \in [0.01, 40]$ (Stage 1 explicitly evaluates sensitivity to raising `Bayes` to $\beta \le 40$). At extreme high-$\beta$ or chance fits, this upper-bound difference can cause rare minor nesting inversions (`ll_Bayes-fixedP > ll_Bayes` on 2/120 Stage 2 fits).
 
 ## 7. Repository structure
 
@@ -228,12 +230,15 @@ repository shows the conditions:
 │   ├── workers.py       # picklable worker functions + parallel map
 │   └── plotting.py
 ├── scripts/
+│   ├── _common.py                 # shared CLI flags, output paths, and deterministic seed spawning
 │   ├── run_all.py                 # stages 1-4 (use --n-jobs 0 for all cores, --quick for a smoke test)
 │   ├── 01_parameter_recovery.py
 │   ├── 02_model_recovery.py
 │   ├── 03_fit_compare_ppc.py      # also accepts --data your_trials.csv
 │   └── 04_adaptation_benchmark.py
-├── tests/test_core.py   # unit & integration tests: likelihood, boundary stability, recovery, CV, MCMC, diagnostics
+├── tests/
+│   ├── test_core.py               # core unit tests: likelihood, simulation, recovery, CV, PPC
+│   └── test_regression.py         # boundary stability, MCMC diagnostics, CLI isolation, validation
 ├── data/                # simulated cohort + ground-truth parameters
 └── results/             # figures/, tables/, run_log.txt from the run reported above
 ```
@@ -241,7 +246,8 @@ repository shows the conditions:
 ## 8. Reproduce
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate             # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 pip install -e .                      # optional; the scripts also run without it
 python -m pytest -q
@@ -289,6 +295,7 @@ Notes: `--p-high` sets both the task's better-option reward probability and `Bay
 * Wilson, R. C., & Collins, A. G. E. (2019). Ten simple rules for the computational modeling of behavioral data. *eLife*.
 * Palminteri, S., Wyart, V., & Koechlin, E. (2017). The importance of falsification in computational cognitive modeling. *Trends Cogn. Sci.*
 * Gelman, A., Meng, X.-L., & Stern, H. (1996). Posterior predictive assessment of model fitness via realized discrepancies. *Statistica Sinica*.
+* Vehtari, A., Gelman, A., Simpson, D., Carpenter, B., & Bürkner, P.-C. (2021). Rank-normalization, folding, and localization: an improved $\widehat{R}$ for assessing convergence of MCMC. *Bayesian Analysis*.
 * Akaike, H. (1974); Schwarz, G. (1978) – AIC and BIC.
 
 ## License

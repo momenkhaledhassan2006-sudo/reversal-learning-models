@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from .analysis import CURVE_X, behavior_stats, reversal_curve
-from .models import MODELS
+from .models import MODELS, BayesianObserverFixedP
 from .task import TaskConfig, make_schedule
 
 
@@ -32,7 +32,7 @@ def _t50(curve: np.ndarray) -> float:
 
 
 def evaluate(model_name: str, par: float, beta: float, cfg: TaskConfig, n_sessions: int, seed: int):
-    model = MODELS[model_name]
+    model = BayesianObserverFixedP(cfg.p_high) if model_name == "Bayes-fixedP" else MODELS[model_name]
     theta = np.array([par, beta])
     stats, curves = [], []
     for i in range(n_sessions):

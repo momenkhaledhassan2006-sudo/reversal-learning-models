@@ -20,6 +20,16 @@ class TaskConfig:
     block_min: int = 25
     block_max: int = 45
 
+    def __post_init__(self) -> None:
+        if self.n_trials < 1:
+            raise ValueError(f"n_trials must be >= 1; got {self.n_trials}")
+        if not (0.5 < self.p_high <= 1.0):
+            raise ValueError(f"p_high must lie in (0.5, 1.0]; got {self.p_high}")
+        if self.block_min < 1 or self.block_max < self.block_min:
+            raise ValueError(
+                f"block lengths must satisfy 1 <= block_min <= block_max; got ({self.block_min}, {self.block_max})"
+            )
+
 
 @dataclass
 class Schedule:
